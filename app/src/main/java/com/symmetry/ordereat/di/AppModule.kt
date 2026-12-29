@@ -1,19 +1,13 @@
 package com.symmetry.ordereat.di
 
 import android.content.Context
-import androidx.room.Room
 import com.symmetry.ordereat.BuildConfig
-import com.symmetry.ordereat.data.local.MasterDataDao
-import com.symmetry.ordereat.data.local.MemberDao
-import com.symmetry.ordereat.data.local.OrderEatDatabase
-import com.symmetry.ordereat.data.local.PendingPhotoDao
-import com.symmetry.ordereat.data.local.SessionDao
+import com.symmetry.ordereat.data.DataLayer
+import com.symmetry.ordereat.data.createDataLayer
+import com.symmetry.ordereat.data.photo.AndroidMenuPhotoStore
 import com.symmetry.ordereat.data.remote.ApiConfig
-import com.symmetry.ordereat.data.repository.MemberRepositoryImpl
-import com.symmetry.ordereat.data.repository.MenuRepositoryImpl
-import com.symmetry.ordereat.data.repository.SessionRepositoryImpl
-import com.symmetry.ordereat.data.repository.SettingsRepositoryImpl
-import com.symmetry.ordereat.data.repository.SyncRepositoryImpl
+import com.symmetry.ordereat.data.sync.UploadScheduler
+import com.symmetry.ordereat.data.sync.WorkManagerUploadScheduler
 import com.symmetry.ordereat.data.time.SystemClock
 import com.symmetry.ordereat.domain.repository.AppClock
 import com.symmetry.ordereat.domain.repository.MemberRepository
@@ -21,16 +15,11 @@ import com.symmetry.ordereat.domain.repository.MenuRepository
 import com.symmetry.ordereat.domain.repository.SessionRepository
 import com.symmetry.ordereat.domain.repository.SettingsRepository
 import com.symmetry.ordereat.domain.repository.SyncRepository
-import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -39,67 +28,40 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideJson(): Json = Json {
-        ignoreUnknownKeys = true
-        explicitNulls = false
-    }
-
-    @Provides
-    @Singleton
-    fun provideOkHttpClient(): OkHttpClient = OkHttpClient.Builder()
-        // Apps Script 冷啟動可能要好幾秒，上傳照片更久
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .apply {
-            if (BuildConfig.DEBUG) {
-                addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
-            }
-        }
-        .build()
-
-    @Provides
-    fun provideApiConfig(): ApiConfig = ApiConfig(BuildConfig.SCRIPT_URL, BuildConfig.API_TOKEN)
-
-    @Provides
-    @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): OrderEatDatabase =
-        Room.databaseBuilder(context, OrderEatDatabase::class.java, "order_eat.db")
-            .addMigrations(OrderEatDatabase.MIGRATION_1_2, OrderEatDatabase.MIGRATION_2_3, OrderEatDatabase.MIGRATION_3_4)
-            .build()
-
-    @Provides
-    fun provideMasterDataDao(db: OrderEatDatabase): MasterDataDao = db.masterDataDao()
-
-    @Provides
-    fun provideMemberDao(db: OrderEatDatabase): MemberDao = db.memberDao()
-
-    @Provides
-    fun provideSessionDao(db: OrderEatDatabase): SessionDao = db.sessionDao()
-
-    @Provides
-    fun providePendingPhotoDao(db: OrderEatDatabase): PendingPhotoDao = db.pendingPhotoDao()
-
-    @Provides
-    @Singleton
     fun provideClock(): AppClock = SystemClock()
-}
 
-@Module
-@InstallIn(SingletonComponent::class)
-abstract class RepositoryModule {
-    @Binds
-    abstract fun bindMenuRepository(impl: MenuRepositoryImpl): MenuRepository
+    @Provides
+    fun provideUploadScheduler(impl: WorkManagerUploadScheduler): UploadScheduler = impl
 
-    @Binds
-    abstract fun bindMemberRepository(impl: MemberRepositoryImpl): MemberRepository
+    /** 資料層在共用模組，這裡只提供 Android 專屬的部分 */
+    @Provides
+    @Singleton
+    fun provideDataLayer(
+        @ApplicationContext context: Context,
+        clock: AppClock,
+        scheduler: UploadScheduler,
+        photoStore: AndroidMenuPhotoStore,
+    ): DataLayer = createDataLayer(
+        context = context,
+        apiConfig = ApiConfig(BuildConfig.SCRIPT_URL, BuildConfig.API_TOKEN),
+        clock = clock,
+        scheduler = scheduler,
+        photoStore = photoStore,
+        logRequests = BuildConfig.DEBUG,
+    )
 
-    @Binds
-    abstract fun bindSessionRepository(impl: SessionRepositoryImpl): SessionRepository
+    @Provides
+    fun provideMenuRepository(data: DataLayer): MenuRepository = data.menu
 
-    @Binds
-    abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+    @Provides
+    fun provideMemberRepository(data: DataLayer): MemberRepository = data.members
 
-    @Binds
-    abstract fun bindSyncRepository(impl: SyncRepositoryImpl): SyncRepository
+    @Provides
+    fun provideSessionRepository(data: DataLayer): SessionRepository = data.sessions
+
+    @Provides
+    fun provideSettingsRepository(data: DataLayer): SettingsRepository = data.settings
+
+    @Provides
+    fun provideSyncRepository(data: DataLayer): SyncRepository = data.sync
 }

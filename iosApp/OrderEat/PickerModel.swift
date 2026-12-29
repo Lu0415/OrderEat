@@ -6,6 +6,7 @@ import Shared
 @Observable
 final class PickerModel {
     private(set) var state: PickerState
+    private(set) var syncing = false
     var message: String?
     var urlToOpen: String?
 
@@ -22,6 +23,17 @@ final class PickerModel {
 
     func send(_ intent: PickerIntent) {
         host.viewModel.onIntent(intent: intent)
+    }
+
+    func sync() async {
+        syncing = true
+        defer { syncing = false }
+        do {
+            let error = try await IosDependencies.shared.sync()
+            message = error.map { "同步失敗：\($0)" } ?? "菜單已更新"
+        } catch {
+            message = "同步已取消"
+        }
     }
 
     func observeState() async {

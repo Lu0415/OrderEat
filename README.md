@@ -32,7 +32,7 @@
 | DI | Hilt |
 | 導覽 | Navigation 3 |
 | 本機資料 | Room、DataStore |
-| 網路 | OkHttp + kotlinx.serialization |
+| 網路 | Ktor（Android 用 OkHttp 引擎）+ kotlinx.serialization |
 | 背景工作 | WorkManager |
 | 圖片 | Coil 3、Photo Picker、TakePicture |
 | 測試 | JUnit、kotlinx-coroutines-test、Turbine |
@@ -44,20 +44,16 @@
 ```
 OrderEat/
 ├── app/src/main/java/com/symmetry/ordereat/
-│   ├── data/
-│   │   ├── local/       # Room DB、DAO、DataStore
-│   │   ├── remote/      # Apps Script API、DTO
-│   │   ├── repository/  # repository 實作
-│   │   ├── mapper/      # DTO / Entity ↔ domain
-│   │   ├── sync/        # WorkManager 上傳排程
-│   │   └── photo/       # 菜單照片壓縮
+│   ├── data/            # Android 專屬：WorkManager 上傳排程、菜單照片壓縮
 │   ├── presentation/    # 各畫面 Screen + ViewModel（MVI）、navigation
 │   ├── di/              # Hilt module
 │   └── ui/theme/
 ├── shared/src/          # Android 與 iOS 共用（Kotlin Multiplatform，試做中）
-│   ├── commonMain/      # domain、MVI 基底、隨機選店 ViewModel
+│   ├── commonMain/      # domain、data（Room、DataStore、Ktor、repository）、隨機選店 ViewModel
+│   ├── androidMain/     # Android 的資料庫位置與網路引擎
 │   ├── commonTest/      # 共用程式的單元測試，兩個平台都會跑
-│   └── iosMain/         # iOS 的相依組裝與假資料
+│   ├── iosMain/         # iOS 的相依組裝、資料庫位置與網路引擎
+│   └── iosTest/         # 需要真的 SQLite 的測試（資料庫升級、同步）
 ├── iosApp/              # iOS App（SwiftUI，試做中）
 ├── apps-script/
 │   ├── Code.gs          # Google Apps Script 後端

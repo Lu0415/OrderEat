@@ -20,11 +20,8 @@ import com.symmetry.ordereat.domain.repository.SettingsRepository
 import com.symmetry.ordereat.domain.repository.SyncRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class SyncRepositoryImpl @Inject constructor(
+class SyncRepositoryImpl(
     private val api: OrderEatApi,
     private val masterDao: MasterDataDao,
     private val memberDao: MemberDao,
@@ -111,8 +108,7 @@ class SyncRepositoryImpl @Inject constructor(
     }
 }
 
-@Singleton
-class SettingsRepositoryImpl @Inject constructor(
+class SettingsRepositoryImpl(
     private val prefs: AppPreferences,
 ) : SettingsRepository {
     override val settings: Flow<AppSettings> = prefs.settings

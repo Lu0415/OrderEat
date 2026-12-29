@@ -1,13 +1,10 @@
 package com.symmetry.ordereat.data.repository
 
-import android.content.Context
-import android.net.Uri
-import android.util.Base64
 import com.symmetry.ordereat.data.local.MasterDataDao
 import com.symmetry.ordereat.data.local.PendingPhotoDao
 import com.symmetry.ordereat.data.local.PendingPhotoEntity
 import com.symmetry.ordereat.data.mapper.toDomain
-import com.symmetry.ordereat.data.photo.ImageCompressor
+import com.symmetry.ordereat.data.photo.MenuPhotoStore
 import com.symmetry.ordereat.data.remote.ApiException
 import com.symmetry.ordereat.data.remote.OrderEatApi
 import com.symmetry.ordereat.data.remote.TransientApiException
@@ -18,23 +15,15 @@ import com.symmetry.ordereat.domain.model.RestaurantMenu
 import com.symmetry.ordereat.domain.repository.AppClock
 import com.symmetry.ordereat.domain.repository.MenuRepository
 import com.symmetry.ordereat.domain.repository.UploadOutcome
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.withContext
-import java.io.File
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class MenuRepositoryImpl @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+class MenuRepositoryImpl(
     private val masterDao: MasterDataDao,
     private val photoDao: PendingPhotoDao,
     private val api: OrderEatApi,
-    private val compressor: ImageCompressor,
+    private val photoStore: MenuPhotoStore,
     private val clock: AppClock,
     private val scheduler: UploadScheduler,
 ) : MenuRepository {
@@ -59,19 +48,17 @@ class MenuRepositoryImpl @Inject constructor(
         }
 
     override suspend fun uploadMenuPhoto(restaurantId: String, imageUri: String): UploadOutcome {
-        val target = File(context.filesDir, "menu_photos/${restaurantId}_${clock.nowMillis()}.jpg")
-        try {
-            compressor.compress(Uri.parse(imageUri), target)
+        val path = try {
+            photoStore.save(imageUri, "${restaurantId}_${clock.nowMillis()}.jpg")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            target.delete()
             return UploadOutcome.Failed("照片處理失敗：${e.message.orEmpty()}")
         }
 
         // 一店一張：取代尚未上傳的舊照片
-        photoDao.getAll().firstOrNull { it.restaurantId == restaurantId }?.let { File(it.filePath).delete() }
-        val pending = PendingPhotoEntity(restaurantId, target.absolutePath, clock.nowMillis())
+        photoDao.getAll().firstOrNull { it.restaurantId == restaurantId }?.let { photoStore.delete(it.filePath) }
+        val pending = PendingPhotoEntity(restaurantId, path, clock.nowMillis())
         photoDao.upsert(pending)
 
         return try {
@@ -83,7 +70,7 @@ class MenuRepositoryImpl @Inject constructor(
         } catch (e: ApiException) {
             // 後端明確拒絕（權限、找不到餐廳…），重試也不會好：不留在手機假裝會補送
             photoDao.deleteIfSame(pending.restaurantId, pending.filePath)
-            target.delete()
+            photoStore.delete(path)
             UploadOutcome.Failed("上傳失敗：${e.message.orEmpty()}")
         }
     }
@@ -102,15 +89,14 @@ class MenuRepositoryImpl @Inject constructor(
     }
 
     private suspend fun upload(pending: PendingPhotoEntity) {
-        val file = File(pending.filePath)
-        if (!file.exists()) {
+        val base64 = photoStore.readBase64(pending.filePath)
+        if (base64 == null) {
             photoDao.deleteIfSame(pending.restaurantId, pending.filePath)
             return
         }
-        val base64 = withContext(Dispatchers.IO) { Base64.encodeToString(file.readBytes(), Base64.NO_WRAP) }
         val result = api.uploadPhoto(UploadPhotoPayload(pending.restaurantId, base64))
         masterDao.updatePhotoUrl(pending.restaurantId, result.url)
         photoDao.deleteIfSame(pending.restaurantId, pending.filePath)
-        file.delete()
+        photoStore.delete(pending.filePath)
     }
 }

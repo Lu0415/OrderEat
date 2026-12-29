@@ -7,8 +7,9 @@ import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 
 /** 日期一律以台北時間為準 */
+internal val TAIPEI = TimeZoneContext.System.get("Asia/Taipei")
+
 class SystemClock : AppClock {
-    private val zone = TimeZoneContext.System.get("Asia/Taipei")
-    override fun today(): LocalDate = Clock.System.todayIn(zone)
+    override fun today(): LocalDate = Clock.System.todayIn(TAIPEI)
     override fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()
 }

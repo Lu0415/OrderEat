@@ -11,10 +11,21 @@ struct PickerView: View {
         NavigationStack {
             Form {
                 if !state.categories.isEmpty { categorySection }
-                excludeSection
-                resultSection
+                if !state.restaurants.isEmpty {
+                    excludeSection
+                    resultSection
+                }
             }
             .navigationTitle("選餐廳")
+            .toolbar {
+                Button("同步", systemImage: "arrow.clockwise") { Task { await model.sync() } }
+                    .disabled(model.syncing)
+            }
+            .overlay {
+                if state.restaurants.isEmpty {
+                    ContentUnavailableView("還沒有餐廳資料", systemImage: "fork.knife", description: Text("按右上角的同步下載菜單"))
+                }
+            }
             .safeAreaInset(edge: .bottom) { actionButtons }
         }
         .task { await model.observeState() }

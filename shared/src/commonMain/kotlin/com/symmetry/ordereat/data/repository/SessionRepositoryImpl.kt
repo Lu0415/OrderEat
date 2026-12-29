@@ -21,12 +21,9 @@ import com.symmetry.ordereat.domain.repository.UploadOutcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlin.uuid.Uuid
 
-@Singleton
-class SessionRepositoryImpl @Inject constructor(
+class SessionRepositoryImpl(
     private val dao: SessionDao,
     private val memberDao: MemberDao,
     private val api: OrderEatApi,
@@ -41,7 +38,7 @@ class SessionRepositoryImpl @Inject constructor(
         dao.observeWithLines(id).map { it?.toDomain() }
 
     override suspend fun createSession(date: LocalDate, mealType: String, restaurant: Restaurant): String {
-        val id = UUID.randomUUID().toString()
+        val id = Uuid.random().toString()
         dao.insert(
             SessionEntity(
                 id = id,

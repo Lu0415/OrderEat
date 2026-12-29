@@ -9,20 +9,21 @@ import com.symmetry.ordereat.data.remote.ApiException
 import com.symmetry.ordereat.data.remote.OrderEatApi
 import com.symmetry.ordereat.data.remote.SyncMembersPayload
 import com.symmetry.ordereat.data.sync.UploadScheduler
+import com.symmetry.ordereat.data.time.TAIPEI
 import com.symmetry.ordereat.domain.model.Member
 import com.symmetry.ordereat.domain.repository.AppClock
 import com.symmetry.ordereat.domain.repository.MemberRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.format
+import kotlinx.datetime.format.char
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
+import kotlin.uuid.Uuid
 
-@Singleton
-class MemberRepositoryImpl @Inject constructor(
+class MemberRepositoryImpl(
     private val dao: MemberDao,
     private val api: OrderEatApi,
     private val prefs: AppPreferences,
@@ -73,11 +74,20 @@ class MemberRepositoryImpl @Inject constructor(
         scheduler.schedule()
     }
 
-    private fun formatTime(millis: Long): String = TIME_FORMAT.format(Instant.ofEpochMilli(millis))
-
     companion object {
-        private val TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("Asia/Taipei"))
+        private val TIME_FORMAT = LocalDateTime.Format {
+            date(LocalDate.Formats.ISO)
+            char(' ')
+            hour()
+            char(':')
+            minute()
+            char(':')
+            second()
+        }
 
-        fun newMemberId(): String = "u_" + UUID.randomUUID().toString().replace("-", "").take(8)
+        internal fun formatTime(millis: Long): String =
+            Instant.fromEpochMilliseconds(millis).toLocalDateTime(TAIPEI).format(TIME_FORMAT)
+
+        fun newMemberId(): String = "u_" + Uuid.random().toString().replace("-", "").take(8)
     }
 }
