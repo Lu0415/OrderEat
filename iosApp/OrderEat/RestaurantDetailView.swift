@@ -4,8 +4,10 @@ import SwiftUI
 /// 餐廳資料只讀，以 Google Sheet 為準
 struct RestaurantDetailView: View {
     @State private var model: ScreenModel<RestaurantDetailViewModel, RestaurantDetailState>
+    private let open: (Route) -> Void
 
-    init(restaurantId: String) {
+    init(restaurantId: String, open: @escaping (Route) -> Void) {
+        self.open = open
         _model = State(initialValue: ScreenModel(
             IosDependencies.shared.restaurantDetailViewModel(restaurantId: restaurantId)
         ) { $0.detailState })
@@ -17,14 +19,15 @@ struct RestaurantDetailView: View {
         List {
             if let restaurant = model.state.restaurant {
                 Section {
-                    if restaurant.menuPhotoUrl == nil {
-                        Text("目前沒有菜單照片").foregroundStyle(.secondary)
-                    } else {
-                        MenuPhoto(url: restaurant.menuPhotoUrl, contentMode: .fit)
-                            .frame(maxWidth: .infinity, minHeight: 180)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityLabel("菜單照片")
-                    }
+                    MenuPhotoPreview(
+                        name: restaurant.name,
+                        url: restaurant.menuPhotoUrl,
+                        emptyText: "目前沒有菜單照片",
+                        height: 220,
+                        onOpen: open
+                    )
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
                 infoSection(restaurant)
                 menuSection
@@ -41,17 +44,25 @@ struct RestaurantDetailView: View {
             infoRow("電話", restaurant.phone)
             infoRow("地址", restaurant.address)
             infoRow("備註", restaurant.note)
-            if let url = URL(string: restaurant.mapLink) {
-                Link(destination: url) { Label("Google 地圖", systemImage: "map") }
+            HStack {
+                if let url = URL(string: restaurant.mapLink) {
+                    Link(destination: url) { Label("Google 地圖", systemImage: "map") }
+                }
+                if let link = restaurant.menuLink, let url = URL(string: link) {
+                    Link(destination: url) { Label("線上菜單", systemImage: "arrow.up.right.square") }
+                }
             }
-            if let link = restaurant.menuLink, let url = URL(string: link) {
-                Link(destination: url) { Label("線上菜單", systemImage: "arrow.up.right.square") }
-            }
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
         }
     }
 
     private func infoRow(_ label: String, _ value: String) -> some View {
-        LabeledContent(label, value: value.isEmpty ? "—" : value)
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).foregroundStyle(.secondary).frame(width: 56, alignment: .leading)
+            Text(value.isEmpty ? "—" : value)
+        }
+        .listRowSeparator(.hidden)
     }
 
     private var menuSection: some View {
@@ -68,7 +79,7 @@ struct RestaurantDetailView: View {
         } header: {
             Text("品項（\(menu.items.count)）")
         } footer: {
-            Text(menu.items.isEmpty ? "Sheet 還沒有這間店的品項" : "店家資料與品項請到 Google Sheet 修改，再按「同步」更新")
+            Text(menu.items.isEmpty ? "Sheet 還沒有這間店的品項" : "店家資料與品項請到 Google Sheet 修改，回首頁按「同步」後更新")
         }
     }
 }

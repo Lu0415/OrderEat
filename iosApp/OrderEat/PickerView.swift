@@ -2,6 +2,8 @@ import Shared
 import SwiftUI
 
 struct PickerView: View {
+    let open: (Route) -> Void
+
     @State private var model = ScreenModel(IosDependencies.shared.pickerViewModel(mealType: "午餐")) { $0.pickerState }
     @State private var message: String?
     @Environment(\.openURL) private var openURL
@@ -9,22 +11,18 @@ struct PickerView: View {
     private var state: PickerState { model.state }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if !state.categories.isEmpty { categorySection }
-                if !state.restaurants.isEmpty {
-                    excludeSection
-                    resultSection
-                }
-            }
-            .navigationTitle("選餐廳")
-            .toolbar { SyncButton() }
-            .overlay {
-                if state.restaurants.isEmpty {
-                    ContentUnavailableView("還沒有餐廳資料", systemImage: "fork.knife", description: Text("按右上角的同步下載菜單"))
-                }
-            }
-            .safeAreaInset(edge: .bottom) { actionButtons }
+        Form {
+            if !state.categories.isEmpty { categorySection }
+            excludeSection
+            resultSection
+            actionButtons
+        }
+        .listSectionSpacing(12)
+        .contentMargins(.top, 0, for: .scrollContent)
+        .navigationTitle("選餐廳")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button("自己選") { send(PickerIntentShowManualPicker.shared) }
         }
         .task { await model.observe() }
         .task {
@@ -71,10 +69,13 @@ struct PickerView: View {
 
     private var excludeSection: some View {
         Section {
-            Toggle("排除最近吃過的店", isOn: Binding(
+            Toggle(isOn: Binding(
                 get: { state.excludeEnabled },
                 set: { send(PickerIntentSetExcludeEnabled(enabled: $0)) }
-            ))
+            )) {
+                Text("排除最近吃過的店")
+                Text(excludeDescription)
+            }
             Stepper(
                 "排除天數：\(state.excludeDays) 天",
                 onIncrement: state.excludeDays < AppSettings.companion.MAX_EXCLUDE_DAYS ? { changeDays(1) } : nil,
@@ -89,13 +90,13 @@ struct PickerView: View {
 
     private var resultSection: some View {
         Section {
-            VStack(spacing: 8) {
+            VStack(spacing: 6) {
                 if state.rolling {
                     Text(state.rollingName ?? "")
                         .font(.title)
                         .foregroundStyle(.secondary)
                 } else if let picked = state.picked {
-                    PickedRestaurantView(restaurant: picked) { send(PickerIntentConfirm.shared) }
+                    PickedRestaurantView(restaurant: picked, open: open)
                 } else {
                     Text("按下方「抽一間」\n不喜歡可以重抽")
                         .foregroundStyle(.secondary)
@@ -106,28 +107,61 @@ struct PickerView: View {
         }
     }
 
+    private var hasMenuLink: Bool { state.picked?.menuLink != nil }
+
     private var actionButtons: some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
-                Button { send(PickerIntentShowManualPicker.shared) } label: {
-                    Label("自己選", systemImage: "hand.tap").frame(maxWidth: .infinity)
+                if state.picked != nil && !state.rolling {
+                    // iOS 試做版不開單，所以沒有 Android 的「確定，開始點餐」
+                    if hasMenuLink {
+                        rollButton.buttonStyle(.glass)
+                        Button { send(PickerIntentConfirm.shared) } label: {
+                            actionLabel("開啟點餐連結", systemImage: "arrow.up.right.square")
+                        }
+                        .buttonStyle(.glassProminent)
+                    } else {
+                        rollButton.buttonStyle(.glassProminent)
+                    }
+                } else {
+                    Button { send(PickerIntentShowManualPicker.shared) } label: {
+                        actionLabel("自己選", systemImage: "hand.tap")
+                    }
+                    .buttonStyle(.glass)
+                    rollButton.buttonStyle(.glassProminent)
                 }
-                .buttonStyle(.glass)
-
-                Button { send(PickerIntentRoll.shared) } label: {
-                    Label(rollTitle, systemImage: "dice").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
             }
             .controlSize(.large)
             .disabled(state.rolling || state.restaurants.isEmpty)
         }
-        .padding()
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+    }
+
+    private var rollButton: some View {
+        Button { send(PickerIntentRoll.shared) } label: {
+            actionLabel(rollTitle, systemImage: "dice")
+        }
+    }
+
+    /// 不用 Label：在 Form 裡圖示會被染成強調色，放在藍色按鈕上會看不見
+    private func actionLabel(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage)
+            Text(title)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var rollTitle: String {
         if state.rolling { return "抽籤中…" }
         return state.picked == nil ? "抽一間" : "重抽"
+    }
+
+    private var excludeDescription: String {
+        state.excludeEnabled
+            ? "開啟中：今天與前 \(state.excludeDays) 天內吃過的店不會被抽到。"
+            : "關閉中：所有店都可能被抽到。開啟後會排除今天與前 \(state.excludeDays) 天內吃過的店。"
     }
 
     private func send(_ intent: PickerIntent) {
@@ -157,17 +191,23 @@ struct PickerView: View {
 
 private struct PickedRestaurantView: View {
     let restaurant: Restaurant
-    let onOpenMenu: () -> Void
+    let open: (Route) -> Void
 
     var body: some View {
         Text("就吃這間！").font(.subheadline).foregroundStyle(.tint)
         Text(restaurant.name).font(.largeTitle.bold())
+        MenuPhotoPreview(
+            name: restaurant.name,
+            url: restaurant.menuPhotoUrl,
+            emptyText: "目前沒有菜單照片",
+            height: 180,
+            onOpen: open
+        )
         if !restaurant.categories.isEmpty { Text(restaurant.categories.joined(separator: "・")) }
         if !restaurant.phone.isEmpty { Text("☎ \(restaurant.phone)") }
         if !restaurant.note.isEmpty { Text(restaurant.note).font(.footnote).foregroundStyle(.red) }
         if restaurant.menuLink != nil {
-            Button("開啟點餐連結", action: onOpenMenu)
-                .buttonStyle(.borderedProminent)
+            Text("這間用連結點餐，按下方「開啟點餐連結」各自下單").font(.footnote).foregroundStyle(.tint)
         }
         if let url = URL(string: restaurant.mapLink) {
             Link(destination: url) { Label("Google 地圖", systemImage: "map") }
