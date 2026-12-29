@@ -45,11 +45,11 @@
 OrderEat/
 ├── app/src/main/java/com/symmetry/ordereat/
 │   ├── data/            # Android 專屬：WorkManager 上傳排程、菜單照片壓縮
-│   ├── presentation/    # 各畫面 Screen + ViewModel（MVI）、navigation
+│   ├── presentation/    # 各畫面 Screen、Android 專屬的 ViewModel、navigation
 │   ├── di/              # Hilt module
 │   └── ui/theme/
 ├── shared/src/          # Android 與 iOS 共用（Kotlin Multiplatform，試做中）
-│   ├── commonMain/      # domain、data（Room、DataStore、Ktor、repository）、隨機選店 ViewModel
+│   ├── commonMain/      # domain、data（Room、DataStore、Ktor、repository）、首頁／同步・選店・餐廳的 ViewModel
 │   ├── androidMain/     # Android 的資料庫位置與網路引擎
 │   ├── commonTest/      # 共用程式的單元測試，兩個平台都會跑
 │   ├── iosMain/         # iOS 的相依組裝、資料庫位置與網路引擎

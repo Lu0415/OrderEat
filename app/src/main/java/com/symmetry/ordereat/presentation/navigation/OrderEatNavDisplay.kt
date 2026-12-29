@@ -10,16 +10,18 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.symmetry.ordereat.presentation.history.HistoryScreen
+import com.symmetry.ordereat.presentation.home.HiltHomeViewModel
 import com.symmetry.ordereat.presentation.home.HomeScreen
 import com.symmetry.ordereat.presentation.members.MembersScreen
 import com.symmetry.ordereat.presentation.order.OrderScreen
 import com.symmetry.ordereat.presentation.order.OrderViewModel
 import com.symmetry.ordereat.presentation.photo.MenuPhotoScreen
 import com.symmetry.ordereat.presentation.photo.MenuPhotoViewModel
-import com.symmetry.ordereat.presentation.picker.PickerScreen
 import com.symmetry.ordereat.presentation.picker.HiltPickerViewModel
+import com.symmetry.ordereat.presentation.picker.PickerScreen
+import com.symmetry.ordereat.presentation.restaurants.HiltRestaurantDetailViewModel
+import com.symmetry.ordereat.presentation.restaurants.HiltRestaurantsViewModel
 import com.symmetry.ordereat.presentation.restaurants.RestaurantDetailScreen
-import com.symmetry.ordereat.presentation.restaurants.RestaurantDetailViewModel
 import com.symmetry.ordereat.presentation.restaurants.RestaurantsScreen
 import com.symmetry.ordereat.presentation.review.ReviewScreen
 import com.symmetry.ordereat.presentation.review.ReviewViewModel
@@ -40,7 +42,7 @@ fun OrderEatNavDisplay() {
         entryProvider = entryProvider {
             entry<HomeRoute> {
                 HomeScreen(
-                    viewModel = hiltViewModel(),
+                    viewModel = hiltViewModel<HiltHomeViewModel>(),
                     onOpenPicker = { backStack.add(PickerRoute(it)) },
                     onOpenSession = { backStack.add(OrderRoute(it)) },
                     onOpenSummary = { backStack.add(ReviewRoute(it)) },
@@ -97,14 +99,14 @@ fun OrderEatNavDisplay() {
             }
             entry<RestaurantsRoute> {
                 RestaurantsScreen(
-                    viewModel = hiltViewModel(),
+                    viewModel = hiltViewModel<HiltRestaurantsViewModel>(),
                     onBack = back,
                     onOpenRestaurant = { backStack.add(RestaurantDetailRoute(it)) },
                 )
             }
             entry<RestaurantDetailRoute> { key ->
                 RestaurantDetailScreen(
-                    viewModel = hiltViewModel<RestaurantDetailViewModel, RestaurantDetailViewModel.Factory> { it.create(key.restaurantId) },
+                    viewModel = hiltViewModel<HiltRestaurantDetailViewModel, HiltRestaurantDetailViewModel.Factory> { it.create(key.restaurantId) },
                     onBack = back,
                     onOpenMenuPhoto = { backStack.add(MenuPhotoRoute(it)) },
                 )

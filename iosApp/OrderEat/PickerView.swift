@@ -2,7 +2,8 @@ import Shared
 import SwiftUI
 
 struct PickerView: View {
-    @State private var model = PickerModel(mealType: "午餐")
+    @State private var model = ScreenModel(IosDependencies.shared.pickerViewModel(mealType: "午餐")) { $0.pickerState }
+    @State private var message: String?
     @Environment(\.openURL) private var openURL
 
     private var state: PickerState { model.state }
@@ -17,10 +18,7 @@ struct PickerView: View {
                 }
             }
             .navigationTitle("選餐廳")
-            .toolbar {
-                Button("同步", systemImage: "arrow.clockwise") { Task { await model.sync() } }
-                    .disabled(model.syncing)
-            }
+            .toolbar { SyncButton() }
             .overlay {
                 if state.restaurants.isEmpty {
                     ContentUnavailableView("還沒有餐廳資料", systemImage: "fork.knife", description: Text("按右上角的同步下載菜單"))
@@ -28,22 +26,25 @@ struct PickerView: View {
             }
             .safeAreaInset(edge: .bottom) { actionButtons }
         }
-        .task { await model.observeState() }
-        .task { await model.observeEffects() }
-        .onChange(of: model.urlToOpen) { _, link in
-            guard let link else { return }
-            if let url = URL(string: link) { openURL(url) }
-            model.urlToOpen = nil
+        .task { await model.observe() }
+        .task {
+            for await effect in model.viewModel.pickerEffect {
+                switch onEnum(of: effect) {
+                case .openUrl(let effect): if let url = URL(string: effect.url) { openURL(url) }
+                case .showMessage(let effect): message = effect.message
+                case .navigateToOrder: break // iOS 試做版不開單
+                }
+            }
         }
         .alert("沒有店可以抽", isPresented: allExcludedShown) {
-            Button("忽略並抽") { model.send(PickerIntentRollIgnoringExclude.shared) }
+            Button("忽略並抽") { send(PickerIntentRollIgnoringExclude.shared) }
             Button("取消", role: .cancel) {}
         } message: {
             Text("符合分類的店，今天與前 \(state.excludeDays) 天內都吃過了。要忽略「排除最近吃過」再抽一次嗎？")
         }
-        .alert(model.message ?? "", isPresented: messageShown) {}
+        .messageAlert($message)
         .sheet(isPresented: manualPickerShown) {
-            ManualPickerView(state: state) { model.send(PickerIntentPickManually(restaurant: $0)) }
+            ManualPickerView(state: state) { send(PickerIntentPickManually(restaurant: $0)) }
         }
     }
 
@@ -56,7 +57,7 @@ struct PickerView: View {
                     ForEach(state.categories, id: \.self) { category in
                         Toggle(category, isOn: Binding(
                             get: { state.selectedCategories.contains(category) },
-                            set: { _ in model.send(PickerIntentToggleCategory(category: category)) }
+                            set: { _ in send(PickerIntentToggleCategory(category: category)) }
                         ))
                         .toggleStyle(.button)
                         .buttonStyle(.bordered)
@@ -72,7 +73,7 @@ struct PickerView: View {
         Section {
             Toggle("排除最近吃過的店", isOn: Binding(
                 get: { state.excludeEnabled },
-                set: { model.send(PickerIntentSetExcludeEnabled(enabled: $0)) }
+                set: { send(PickerIntentSetExcludeEnabled(enabled: $0)) }
             ))
             Stepper(
                 "排除天數：\(state.excludeDays) 天",
@@ -94,7 +95,7 @@ struct PickerView: View {
                         .font(.title)
                         .foregroundStyle(.secondary)
                 } else if let picked = state.picked {
-                    PickedRestaurantView(restaurant: picked) { model.send(PickerIntentConfirm.shared) }
+                    PickedRestaurantView(restaurant: picked) { send(PickerIntentConfirm.shared) }
                 } else {
                     Text("按下方「抽一間」\n不喜歡可以重抽")
                         .foregroundStyle(.secondary)
@@ -108,12 +109,12 @@ struct PickerView: View {
     private var actionButtons: some View {
         GlassEffectContainer {
             HStack(spacing: 12) {
-                Button { model.send(PickerIntentShowManualPicker.shared) } label: {
+                Button { send(PickerIntentShowManualPicker.shared) } label: {
                     Label("自己選", systemImage: "hand.tap").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
 
-                Button { model.send(PickerIntentRoll.shared) } label: {
+                Button { send(PickerIntentRoll.shared) } label: {
                     Label(rollTitle, systemImage: "dice").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
@@ -129,8 +130,12 @@ struct PickerView: View {
         return state.picked == nil ? "抽一間" : "重抽"
     }
 
+    private func send(_ intent: PickerIntent) {
+        model.viewModel.onIntent(intent: intent)
+    }
+
     private func changeDays(_ delta: Int32) {
-        model.send(PickerIntentChangeExcludeDays(delta: delta))
+        send(PickerIntentChangeExcludeDays(delta: delta))
     }
 
     // MARK: - 彈窗狀態（由 Kotlin 決定開關，SwiftUI 關閉時通知回去）
@@ -138,19 +143,15 @@ struct PickerView: View {
     private var allExcludedShown: Binding<Bool> {
         Binding(
             get: { state.showAllExcludedDialog },
-            set: { if !$0 { model.send(PickerIntentDismissAllExcludedDialog.shared) } }
+            set: { if !$0 { send(PickerIntentDismissAllExcludedDialog.shared) } }
         )
     }
 
     private var manualPickerShown: Binding<Bool> {
         Binding(
             get: { state.showManualPicker },
-            set: { if !$0 { model.send(PickerIntentDismissManualPicker.shared) } }
+            set: { if !$0 { send(PickerIntentDismissManualPicker.shared) } }
         )
-    }
-
-    private var messageShown: Binding<Bool> {
-        Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })
     }
 }
 

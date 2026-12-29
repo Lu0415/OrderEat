@@ -9,11 +9,9 @@ import com.symmetry.ordereat.domain.repository.SettingsRepository
 import com.symmetry.ordereat.domain.repository.SyncRepository
 import com.symmetry.ordereat.domain.usecase.SyncMasterDataUseCase
 import com.symmetry.ordereat.presentation.mvi.MviViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import javax.inject.Inject
 
 data class HomeState(
     val today: LocalDate,
@@ -38,8 +36,8 @@ sealed interface HomeEffect {
     data class ShowMessage(val message: String) : HomeEffect
 }
 
-@HiltViewModel
-class HomeViewModel @Inject constructor(
+/** open 是為了讓 Android 用 Hilt 子類別注入 */
+open class HomeViewModel(
     private val syncMasterData: SyncMasterDataUseCase,
     sessionRepository: SessionRepository,
     menuRepository: MenuRepository,
