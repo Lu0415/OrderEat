@@ -28,7 +28,7 @@ import com.symmetry.ordereat.domain.model.Restaurant
 import com.symmetry.ordereat.domain.model.SelectedOption
 import com.symmetry.ordereat.domain.model.SelectionType
 import com.symmetry.ordereat.domain.model.SessionStatus
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.math.roundToInt
 
 // ── remote → local ──

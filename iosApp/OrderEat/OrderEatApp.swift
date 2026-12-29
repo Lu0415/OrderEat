@@ -4,7 +4,7 @@ import SwiftUI
 struct OrderEatApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            PickerView()
         }
     }
 }

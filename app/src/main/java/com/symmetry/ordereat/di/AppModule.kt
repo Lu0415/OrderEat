@@ -14,6 +14,7 @@ import com.symmetry.ordereat.data.repository.MenuRepositoryImpl
 import com.symmetry.ordereat.data.repository.SessionRepositoryImpl
 import com.symmetry.ordereat.data.repository.SettingsRepositoryImpl
 import com.symmetry.ordereat.data.repository.SyncRepositoryImpl
+import com.symmetry.ordereat.data.time.SystemClock
 import com.symmetry.ordereat.domain.repository.AppClock
 import com.symmetry.ordereat.domain.repository.MemberRepository
 import com.symmetry.ordereat.domain.repository.MenuRepository
@@ -29,8 +30,6 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
-import java.time.LocalDate
-import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
@@ -83,11 +82,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideClock(): AppClock = object : AppClock {
-        private val zone = ZoneId.of("Asia/Taipei")
-        override fun today(): LocalDate = LocalDate.now(zone)
-        override fun nowMillis(): Long = System.currentTimeMillis()
-    }
+    fun provideClock(): AppClock = SystemClock()
 }
 
 @Module

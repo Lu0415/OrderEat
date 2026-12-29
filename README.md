@@ -37,14 +37,13 @@
 | 圖片 | Coil 3、Photo Picker、TakePicture |
 | 測試 | JUnit、kotlinx-coroutines-test、Turbine |
 
-建置環境：AGP 9.3、Kotlin 2.3、compileSdk / targetSdk 37、minSdk 29、Java 11。
+建置環境：AGP 9.3、Kotlin 2.5、compileSdk / targetSdk 37、minSdk 29、Java 11。
 
 ## 專案結構
 
 ```
 OrderEat/
 ├── app/src/main/java/com/symmetry/ordereat/
-│   ├── domain/          # model、repository interface、usecase（純 Kotlin）
 │   ├── data/
 │   │   ├── local/       # Room DB、DAO、DataStore
 │   │   ├── remote/      # Apps Script API、DTO
@@ -55,6 +54,11 @@ OrderEat/
 │   ├── presentation/    # 各畫面 Screen + ViewModel（MVI）、navigation
 │   ├── di/              # Hilt module
 │   └── ui/theme/
+├── shared/src/          # Android 與 iOS 共用（Kotlin Multiplatform，試做中）
+│   ├── commonMain/      # domain、MVI 基底、隨機選店 ViewModel
+│   ├── commonTest/      # 共用程式的單元測試，兩個平台都會跑
+│   └── iosMain/         # iOS 的相依組裝與假資料
+├── iosApp/              # iOS App（SwiftUI，試做中）
 ├── apps-script/
 │   ├── Code.gs          # Google Apps Script 後端
 │   └── DevSeed.gs       # 開發用測試資料（test_ 開頭的團）
@@ -99,7 +103,9 @@ ORDEREAT_TOKEN=你的Token
 ### 測試
 
 ```bash
-./gradlew testDebugUnitTest        # 單元測試（domain usecase）
+./gradlew :shared:testAndroidHostTest     # 共用程式單元測試（Android）
+./gradlew :shared:iosSimulatorArm64Test  # 共用程式單元測試（iOS，需 Mac 與 Xcode）
+./gradlew testDebugUnitTest              # app 模組單元測試
 ./gradlew connectedDebugAndroidTest # 需連接裝置或模擬器
 ```
 

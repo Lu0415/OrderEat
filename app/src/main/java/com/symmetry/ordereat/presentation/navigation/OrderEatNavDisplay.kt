@@ -17,7 +17,7 @@ import com.symmetry.ordereat.presentation.order.OrderViewModel
 import com.symmetry.ordereat.presentation.photo.MenuPhotoScreen
 import com.symmetry.ordereat.presentation.photo.MenuPhotoViewModel
 import com.symmetry.ordereat.presentation.picker.PickerScreen
-import com.symmetry.ordereat.presentation.picker.PickerViewModel
+import com.symmetry.ordereat.presentation.picker.HiltPickerViewModel
 import com.symmetry.ordereat.presentation.restaurants.RestaurantDetailScreen
 import com.symmetry.ordereat.presentation.restaurants.RestaurantDetailViewModel
 import com.symmetry.ordereat.presentation.restaurants.RestaurantsScreen
@@ -50,7 +50,7 @@ fun OrderEatNavDisplay() {
             }
             entry<PickerRoute> { key ->
                 PickerScreen(
-                    viewModel = hiltViewModel<PickerViewModel, PickerViewModel.Factory> { it.create(key.mealType) },
+                    viewModel = hiltViewModel<HiltPickerViewModel, HiltPickerViewModel.Factory> { it.create(key.mealType) },
                     onBack = back,
                     // 選好店後用點餐頁取代抽籤頁，返回時直接回首頁
                     onSessionCreated = { sessionId -> backStack.replaceTop(OrderRoute(sessionId)) },

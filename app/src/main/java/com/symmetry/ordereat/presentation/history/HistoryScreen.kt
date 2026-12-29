@@ -31,7 +31,8 @@ import com.symmetry.ordereat.presentation.common.label
 import com.symmetry.ordereat.presentation.mvi.MviViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import javax.inject.Inject
 
 data class HistoryState(
@@ -117,4 +118,4 @@ fun HistoryScreen(
     }
 }
 
-private fun weekday(date: LocalDate): String = "週" + "一二三四五六日"[date.dayOfWeek.value - 1]
+private fun weekday(date: LocalDate): String = "週" + "一二三四五六日"[date.dayOfWeek.isoDayNumber - 1]

@@ -20,7 +20,7 @@ import com.symmetry.ordereat.domain.repository.SessionRepository
 import com.symmetry.ordereat.domain.repository.UploadOutcome
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
