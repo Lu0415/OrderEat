@@ -18,6 +18,7 @@ import com.symmetry.ordereat.domain.model.SessionStatus
 import com.symmetry.ordereat.domain.repository.AppClock
 import com.symmetry.ordereat.domain.repository.SessionRepository
 import com.symmetry.ordereat.domain.repository.UploadOutcome
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.LocalDate
@@ -95,6 +96,10 @@ class SessionRepositoryImpl(
         } catch (e: ApiException) {
             scheduler.schedule()
             UploadOutcome.Queued(e.message.orEmpty())
+        } catch (e: CancellationException) {
+            // 送出途中離開畫面會中斷請求，改由背景補送
+            scheduler.schedule()
+            throw e
         }
     }
 

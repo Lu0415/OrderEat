@@ -9,12 +9,17 @@ struct MenuPhotoView: View {
     @State private var offset = CGSize.zero
     @GestureState private var pinch = 1.0
     @GestureState private var drag = CGSize.zero
+    @State private var photoSize = CGSize.zero
+    @State private var screenSize = CGSize.zero
 
     var body: some View {
+        let currentScale = clamped(scale * pinch)
         MenuPhoto(url: url, contentMode: .fit)
-            .scaleEffect(clamped(scale * pinch))
-            .offset(x: offset.width + drag.width, y: offset.height + drag.height)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { photoSize = $0 }
+            .scaleEffect(currentScale)
+            .offset(limited(offset + drag, scale: currentScale))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { screenSize = $0 }
             .contentShape(.rect)
             .gesture(magnify.simultaneously(with: pan))
             .onTapGesture(count: 2) { withAnimation { scale = scale > 1 ? 1 : 2.5; offset = .zero } }
@@ -30,7 +35,7 @@ struct MenuPhotoView: View {
             .updating($pinch) { value, pinch, _ in pinch = value.magnification }
             .onEnded { value in
                 scale = clamped(scale * value.magnification)
-                if scale == 1 { withAnimation { offset = .zero } }
+                offset = limited(offset, scale: scale)
             }
     }
 
@@ -39,12 +44,22 @@ struct MenuPhotoView: View {
             .updating($drag) { value, drag, _ in if scale > 1 { drag = value.translation } }
             .onEnded { value in
                 guard scale > 1 else { return }
-                offset.width += value.translation.width
-                offset.height += value.translation.height
+                offset = limited(offset + value.translation, scale: scale)
             }
     }
 
     private func clamped(_ value: Double) -> Double { min(max(value, 1), 5) }
+
+    /// 只能拖到照片邊緣，避免整張照片離開畫面
+    private func limited(_ offset: CGSize, scale: Double) -> CGSize {
+        let maxX = max(0, (photoSize.width * scale - screenSize.width) / 2)
+        let maxY = max(0, (photoSize.height * scale - screenSize.height) / 2)
+        return CGSize(width: min(max(offset.width, -maxX), maxX), height: min(max(offset.height, -maxY), maxY))
+    }
+}
+
+private func + (lhs: CGSize, rhs: CGSize) -> CGSize {
+    CGSize(width: lhs.width + rhs.width, height: lhs.height + rhs.height)
 }
 
 /// 照片預覽：有照片點擊放大，沒照片顯示 emptyText

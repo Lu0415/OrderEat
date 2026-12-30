@@ -10,11 +10,20 @@ import com.symmetry.ordereat.data.photo.MenuPhotoStore
 import com.symmetry.ordereat.data.remote.ApiConfig
 import com.symmetry.ordereat.data.sync.UploadScheduler
 import com.symmetry.ordereat.data.time.SystemClock
+import com.symmetry.ordereat.domain.model.Restaurant
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpResponseData
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import okio.Path.Companion.toPath
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSUUID
@@ -33,6 +42,81 @@ class OrderEatDatabaseTest {
         .addMigrations(*OrderEatDatabase.MIGRATIONS)
         .setDriver(driver)
         .build()
+
+    private var scheduled = 0
+
+    private fun dataLayer(db: OrderEatDatabase, handler: suspend MockRequestHandleScope.() -> HttpResponseData) = DataLayer(
+        database = db,
+        preferences = AppPreferences(PreferenceDataStoreFactory.createWithPath { "$base.preferences_pb".toPath() }),
+        httpClient = HttpClient(MockEngine { handler() }),
+        apiConfig = ApiConfig("https://script.example/exec", "t"),
+        clock = SystemClock(),
+        scheduler = object : UploadScheduler { override fun schedule() { scheduled++ } },
+        photoStore = object : MenuPhotoStore {
+            override suspend fun save(imageUri: String, fileName: String) = fileName
+            override suspend fun readBase64(path: String) = "AA=="
+            override suspend fun delete(path: String) = Unit
+        },
+    )
+
+    /** 執行 [upload]，等請求送出後取消，模擬上傳途中離開畫面或背景工作被換掉 */
+    private suspend fun TestScope.cancelDuringRequest(db: OrderEatDatabase, upload: suspend (DataLayer) -> Unit): DataLayer {
+        val sending = CompletableDeferred<Unit>()
+        val data = dataLayer(db) { sending.complete(Unit); awaitCancellation() }
+        val job = launch { upload(data) }
+        sending.await()
+        job.cancelAndJoin()
+        return data
+    }
+
+    @Test
+    fun leavingWhileSubmittingSchedulesUpload() = runTest {
+        val db = open()
+        val data = cancelDuringRequest(db) { data ->
+            data.sessions.submit(data.sessions.createSession(LocalDate(2026, 12, 30), "午餐", RESTAURANT))
+        }
+        assertEquals(1, scheduled)
+        assertEquals(1, data.sync.observePendingCount().first())
+        db.close()
+    }
+
+    @Test
+    fun leavingWhileUploadingPhotoSchedulesUpload() = runTest {
+        val db = open()
+        val data = cancelDuringRequest(db) { it.menu.uploadMenuPhoto("r1", "content://photo") }
+        assertEquals(1, scheduled)
+        assertEquals(1, data.sync.observePendingCount().first())
+        db.close()
+    }
+
+    @Test
+    fun cancelledMemberUploadStaysPending() = runTest {
+        val db = open()
+        val data = cancelDuringRequest(db) {
+            it.members.addMember("Ann")
+            it.uploadPending()
+        }
+        assertEquals(1, data.sync.observePendingCount().first())
+        db.close()
+    }
+
+    @Test
+    fun memberChangedDuringUploadIsUploadedAgain() = runTest {
+        val db = open()
+        var requests = 0
+        lateinit var data: DataLayer
+        data = dataLayer(db) {
+            if (requests++ == 0) data.members.addMember("Bob")
+            respond("""{"ok":true,"data":{"count":1}}""")
+        }
+        data.members.addMember("Ann")
+        assertTrue(data.uploadPending())
+        assertEquals(1, data.sync.observePendingCount().first())
+        assertTrue(data.uploadPending())
+        assertEquals(0, data.sync.observePendingCount().first())
+        assertEquals(2, requests)
+        db.close()
+    }
 
     @Test
     fun migratesFromFirstVersionWithoutLosingData() = runTest {
@@ -62,19 +146,7 @@ class OrderEatDatabaseTest {
     @Test
     fun syncSavesMenuMembersAndRecentSessions() = runTest {
         val db = open()
-        val data = DataLayer(
-            database = db,
-            preferences = AppPreferences(PreferenceDataStoreFactory.createWithPath { "$base.preferences_pb".toPath() }),
-            httpClient = HttpClient(MockEngine { respond(BOOTSTRAP) }),
-            apiConfig = ApiConfig("https://script.example/exec", "t"),
-            clock = SystemClock(),
-            scheduler = object : UploadScheduler { override fun schedule() = Unit },
-            photoStore = object : MenuPhotoStore {
-                override suspend fun save(imageUri: String, fileName: String) = error("not used")
-                override suspend fun readBase64(path: String) = null
-                override suspend fun delete(path: String) = Unit
-            },
-        )
+        val data = dataLayer(db) { respond(BOOTSTRAP) }
 
         repeat(2) { assertTrue(data.sync.syncMasterData().isSuccess) } // 重複同步不會重複新增
 
@@ -89,6 +161,8 @@ class OrderEatDatabaseTest {
     }
 
     private companion object {
+        val RESTAURANT = Restaurant(id = "r1", name = "店一", categories = emptyList(), phone = "", address = "", note = "", menuPhotoUrl = null)
+
         const val BOOTSTRAP = """{"ok":true,"data":{
             "restaurants":[{"id":"r1","name":"店一","categories":["飯"]},{"id":"r2","name":"店二"}],
             "menuItems":[{"id":"m1","restaurantId":"r1","name":"燒腩飯","price":120,"optionGroupIds":["g1"]}],

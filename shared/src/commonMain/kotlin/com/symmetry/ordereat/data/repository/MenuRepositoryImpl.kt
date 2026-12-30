@@ -72,6 +72,10 @@ class MenuRepositoryImpl(
             photoDao.deleteIfSame(pending.restaurantId, pending.filePath)
             photoStore.delete(path)
             UploadOutcome.Failed("上傳失敗：${e.message.orEmpty()}")
+        } catch (e: CancellationException) {
+            // 上傳途中離開畫面會中斷請求，改由背景補送
+            scheduler.schedule()
+            throw e
         }
     }
 

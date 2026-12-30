@@ -13,8 +13,10 @@ import com.symmetry.ordereat.data.time.TAIPEI
 import com.symmetry.ordereat.domain.model.Member
 import com.symmetry.ordereat.domain.repository.AppClock
 import com.symmetry.ordereat.domain.repository.MemberRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.format
@@ -55,18 +57,20 @@ class MemberRepositoryImpl(
     /** 把整份名單備份到 Sheet；回傳是否成功（沒有異動也算成功） */
     suspend fun uploadIfDirty(): Boolean {
         if (!prefs.isMembersDirty()) return true
-        // 先清旗標：上傳途中若又有異動會重新設回 true
-        prefs.setMembersDirty(false)
-        return try {
-            val members = dao.getAll()
+        val members = dao.getAll()
+        try {
             if (members.isNotEmpty()) {
                 api.syncMembers(SyncMembersPayload(members.map { it.toDto(formatTime(it.updatedAt)) }))
             }
-            true
         } catch (e: ApiException) {
-            prefs.setMembersDirty(true)
-            false
+            return false
         }
+        // 上傳成功才清旗標，中途被取消就會留著下次再傳。清完再比對一次，上傳途中的異動才不會漏
+        withContext(NonCancellable) {
+            prefs.setMembersDirty(false)
+            if (dao.getAll() != members) prefs.setMembersDirty(true)
+        }
+        return true
     }
 
     suspend fun markDirty() {
