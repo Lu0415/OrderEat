@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "OrderEat"
 include(":app")
+include(":shared")
  

@@ -30,38 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import coil3.compose.AsyncImage
-import com.symmetry.ordereat.domain.model.Restaurant
-import com.symmetry.ordereat.domain.repository.MenuRepository
 import com.symmetry.ordereat.presentation.common.EmptyState
-import com.symmetry.ordereat.presentation.mvi.MviViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.launch
-import javax.inject.Inject
-
-data class RestaurantsState(
-    val restaurants: List<Restaurant> = emptyList(),
-)
-
-/** 列表只讀，沒有 Intent／Effect */
-sealed interface RestaurantsIntent
-
-sealed interface RestaurantsEffect
-
-@HiltViewModel
-class RestaurantsViewModel @Inject constructor(
-    menuRepository: MenuRepository,
-) : MviViewModel<RestaurantsState, RestaurantsIntent, RestaurantsEffect>(RestaurantsState()) {
-
-    init {
-        viewModelScope.launch {
-            menuRepository.observeRestaurants().collect { setState { copy(restaurants = it) } }
-        }
-    }
-
-    override fun handleIntent(intent: RestaurantsIntent) = Unit
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

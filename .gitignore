@@ -11,3 +11,9 @@ local.properties
 
 # Chrome extension（含 token）
 extension/config.js
+
+# Kotlin Multiplatform / Xcode
+.kotlin
+/shared/build
+/iosApp/build
+xcuserdata/

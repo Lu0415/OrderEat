@@ -32,29 +32,29 @@
 | DI | Hilt |
 | 導覽 | Navigation 3 |
 | 本機資料 | Room、DataStore |
-| 網路 | OkHttp + kotlinx.serialization |
+| 網路 | Ktor（Android 用 OkHttp 引擎）+ kotlinx.serialization |
 | 背景工作 | WorkManager |
 | 圖片 | Coil 3、Photo Picker、TakePicture |
 | 測試 | JUnit、kotlinx-coroutines-test、Turbine |
 
-建置環境：AGP 9.3、Kotlin 2.3、compileSdk / targetSdk 37、minSdk 29、Java 11。
+建置環境：AGP 9.3、Kotlin 2.5、compileSdk / targetSdk 37、minSdk 29、Java 11。
 
 ## 專案結構
 
 ```
 OrderEat/
 ├── app/src/main/java/com/symmetry/ordereat/
-│   ├── domain/          # model、repository interface、usecase（純 Kotlin）
-│   ├── data/
-│   │   ├── local/       # Room DB、DAO、DataStore
-│   │   ├── remote/      # Apps Script API、DTO
-│   │   ├── repository/  # repository 實作
-│   │   ├── mapper/      # DTO / Entity ↔ domain
-│   │   ├── sync/        # WorkManager 上傳排程
-│   │   └── photo/       # 菜單照片壓縮
-│   ├── presentation/    # 各畫面 Screen + ViewModel（MVI）、navigation
+│   ├── data/            # Android 專屬：WorkManager 上傳排程、菜單照片壓縮
+│   ├── presentation/    # 各畫面 Screen、Android 專屬的 ViewModel、navigation
 │   ├── di/              # Hilt module
 │   └── ui/theme/
+├── shared/src/          # Android 與 iOS 共用（Kotlin Multiplatform，試做中）
+│   ├── commonMain/      # domain、data（Room、DataStore、Ktor、repository）、首頁／同步・選店・餐廳的 ViewModel
+│   ├── androidMain/     # Android 的資料庫位置與網路引擎
+│   ├── commonTest/      # 共用程式的單元測試，兩個平台都會跑
+│   ├── iosMain/         # iOS 的相依組裝、資料庫位置與網路引擎
+│   └── iosTest/         # 需要真的 SQLite 的測試（資料庫升級、同步）
+├── iosApp/              # iOS App（SwiftUI，試做中）
 ├── apps-script/
 │   ├── Code.gs          # Google Apps Script 後端
 │   └── DevSeed.gs       # 開發用測試資料（test_ 開頭的團）
@@ -99,7 +99,9 @@ ORDEREAT_TOKEN=你的Token
 ### 測試
 
 ```bash
-./gradlew testDebugUnitTest        # 單元測試（domain usecase）
+./gradlew :shared:testAndroidHostTest     # 共用程式單元測試（Android）
+./gradlew :shared:iosSimulatorArm64Test  # 共用程式單元測試（iOS，需 Mac 與 Xcode）
+./gradlew testDebugUnitTest              # app 模組單元測試
 ./gradlew connectedDebugAndroidTest # 需連接裝置或模擬器
 ```
 

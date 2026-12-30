@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.symmetry.ordereat.domain.repository.UploadOutcome
 import java.io.File
 
 /** 「拍照」「從相簿選」兩顆按鈕；選好後回傳 content:// 或 file:// uri */
@@ -67,13 +66,6 @@ fun PhotoSourceButtons(enabled: Boolean, onPhotoSelected: (String) -> Unit, modi
             Text("從相簿選")
         }
     }
-}
-
-/** 上傳結果轉成提示文字 */
-fun UploadOutcome.photoMessage(): String = when (this) {
-    UploadOutcome.Uploaded -> "菜單照片已更新"
-    is UploadOutcome.Queued -> "已存在手機，有網路會自動上傳（$reason）"
-    is UploadOutcome.Failed -> reason
 }
 
 private fun newCameraUri(context: Context): Uri {

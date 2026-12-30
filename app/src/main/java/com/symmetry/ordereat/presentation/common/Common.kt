@@ -23,9 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.symmetry.ordereat.domain.model.SessionStatus
 import kotlinx.coroutines.flow.Flow
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** 收集 MVI 一次性事件 */
 @Composable
@@ -34,12 +31,6 @@ fun <E> CollectEffect(effect: Flow<E>, onEffect: suspend (E) -> Unit) {
         effect.collect { onEffect(it) }
     }
 }
-
-fun formatPrice(amount: Int): String = "$$amount"
-
-private val TIME_FORMAT = DateTimeFormatter.ofPattern("MM/dd HH:mm").withZone(ZoneId.of("Asia/Taipei"))
-
-fun formatTime(millis: Long): String = TIME_FORMAT.format(Instant.ofEpochMilli(millis))
 
 fun SessionStatus.label(everSubmitted: Boolean): String = when (this) {
     SessionStatus.ORDERING -> if (everSubmitted) "已修改，尚未重送" else "點餐中"
